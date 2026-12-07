@@ -68,7 +68,10 @@ test("the agent's race waits as a filled-in form for the user's Start, then star
   captainId = await startConversationWithoutModel(page);
   await sendAndWait(page, "Start");
 
-  const drafted = await helpers().callCanvasTool(host, captainId, "race", { task: "FOLDER", profile: profileName, racers: 2, check: 'echo "checked in $PWD"', advice: "Hidden tests fit: parse has clear right answers." });
+  const useTool = (conversationId: string, tool: string, input: Record<string, unknown>) =>
+    helpers().callCanvasTool(host, conversationId, "use_tool", { tool, input });
+
+  const drafted = await useTool(captainId, "race", { task: "FOLDER", profile: profileName, racers: 2, check: 'echo "checked in $PWD"', advice: "Hidden tests fit: parse has clear right answers." });
   expect(drafted).toContain("Nothing runs until the user checks it and presses Start race");
   const view = helpers().walkthroughView(page);
   const lane = (number: number) => view.locator(`.lane[data-racer="${number}"]`);
@@ -124,21 +127,21 @@ test("the agent's race waits as a filled-in form for the user's Start, then star
   const folderOf = (number: number) => decided.match(new RegExp(`- Racer ${number} \\(racer\\): finished · branch \\S+ · folder (\\S+) ·`))![1]!;
 
   await test.step("a racer's note shows in its lane and on the board, and the next racer to read the board gets it once", async () => {
-    const answer = await helpers().callCanvasTool(host, racers.get(1)!, "race_board", { post: "The bug is in parse.ts: it never trims." });
+    const answer = await useTool(racers.get(1)!, "race_board", { post: "The bug is in parse.ts: it never trims." });
     expect(answer).toContain(`Race ${raceId} board. You are racer 1.`);
     expect(answer).toContain("No new notes from the others.");
     await expect(view.locator(".note-card", { hasText: "The bug is in parse.ts: it never trims." })).toContainText("Racer 1 ·");
     await expect(lane(1).locator(".note")).toHaveText("“The bug is in parse.ts: it never trims.”");
 
-    const read = await helpers().callCanvasTool(host, racers.get(2)!, "race_board", {});
+    const read = await useTool(racers.get(2)!, "race_board", {});
     expect(read).toContain("racer 1 (just now): The bug is in parse.ts: it never trims.");
-    expect(await helpers().callCanvasTool(host, racers.get(2)!, "race_board", {})).toContain("No new notes from the others.");
+    expect(await useTool(racers.get(2)!, "race_board", {})).toContain("No new notes from the others.");
   });
 
   await test.step("a racer's changes since the race began show in its lane, new files that aren't committed included, as race_peek gives them", async () => {
-    expect(await helpers().callCanvasTool(host, captainId, "race_peek", { racer: 2 })).toBe("Racer 2 hasn't changed anything yet.");
+    expect(await useTool(captainId, "race_peek", { racer: 2 })).toBe("Racer 2 hasn't changed anything yet.");
     writeFileSync(join(folderOf(2), "trim.ts"), "export const trim = (text: string) => text.trim();\n");
-    const diff = await helpers().callCanvasTool(host, captainId, "race_peek", { racer: 2 });
+    const diff = await useTool(captainId, "race_peek", { racer: 2 });
     expect(diff).toContain("+++ b/trim.ts");
     await expect(lane(2)).toContainText("1 file, +1 −0");
 
@@ -160,7 +163,7 @@ test("the agent's race waits as a filled-in form for the user's Start, then star
     await page.getByLabel("Agent", { exact: true }).selectOption({ label: `${profileName} · opencode` });
     const stranger = await startConversationWithoutModel(page);
     await sendAndWait(page, "Start");
-    expect(await helpers().callCanvasTool(host, stranger, "race_board", {})).toContain("Only a race's racers and the conversation that started it use the race tools");
+    expect(await useTool(stranger, "race_board", {})).toContain("Only a race's racers and the conversation that started it use the race tools");
   });
 });
 

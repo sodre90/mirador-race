@@ -226,7 +226,7 @@ test("A drafted run of more than 20 racers comes with Delete each racer ticked",
   await helpers().signIn(page, host);
   await page.goto(`${host.origin}/#/c/${captainId}`);
   const columns = Array.from({ length: 6 }, () => ({ profile: profileName }));
-  await helpers().callCanvasTool(host, captainId, "bench", { columns, attempts: 5, problems: ["answer", "never"] });
+  await helpers().callCanvasTool(host, captainId, "use_tool", { tool: "bench", input: { columns, attempts: 5, problems: ["answer", "never"] } });
 
   const view = helpers().walkthroughView(page);
   await expect(view.getByRole("heading", { name: "New benchmark run" })).toBeVisible();

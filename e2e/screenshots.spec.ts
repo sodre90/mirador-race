@@ -203,7 +203,7 @@ test("screenshots of a race", async ({ page }) => {
   await helpers().sendMessage(page, `SAY ${captainsAnswer}`);
   await expect(page.locator(".chat-header:visible .badge")).toHaveText("idle", { timeout: 60_000 });
 
-  await helpers().callCanvasTool(host, captainId, "race", { task, profiles: racerProfiles, check: "bun test", decide: "vote", judge: judgeProfile, advice });
+  await helpers().callCanvasTool(host, captainId, "use_tool", { tool: "race", input: { task, profiles: racerProfiles, check: "bun test", decide: "vote", judge: judgeProfile, advice } });
   const view = helpers().walkthroughView(page);
   await expect(view.getByRole("heading", { name: "New race" })).toBeVisible();
   await expect(view.getByLabel("Judge")).toHaveValue(judgeProfile);
@@ -219,8 +219,9 @@ test("screenshots of a race", async ({ page }) => {
   await expect(view.locator(".lane .state-working")).toHaveCount(4, { timeout: 60_000 });
   const folders = await racerFolders(view);
   const racers = await racerConversations(page, captainId, raceId);
-  const post = (racer: number, text: string) => helpers().callCanvasTool(host, racer === 0 ? captainId : racers.get(racer)!, "race_board", { post: text });
-  const peek = (by: number, racer: number) => helpers().callCanvasTool(host, racers.get(by)!, "race_peek", { racer });
+  const post = (racer: number, text: string) =>
+    helpers().callCanvasTool(host, racer === 0 ? captainId : racers.get(racer)!, "use_tool", { tool: "race_board", input: { post: text } });
+  const peek = (by: number, racer: number) => helpers().callCanvasTool(host, racers.get(by)!, "use_tool", { tool: "race_peek", input: { racer } });
   const lane = (number: number) => view.locator(`.lane[data-racer="${number}"]`);
 
   await post(1, "Plan: a failing test for page 1 first, then fix the offset in paginate().");
@@ -288,7 +289,7 @@ test("screenshots of a race", async ({ page }) => {
     [3, [1, 4, 2], "Racer 1's fix is the smallest that passes the tests asked for. Racer 2's check fails: its last page is still empty."],
     [4, [3, 1, 2], "Racer 3's clamp handles page 0 from the CSV export, which racer 2 found. Racer 1 is right otherwise."],
   ];
-  for (const [racer, ranking, why] of votes) await helpers().callCanvasTool(host, racers.get(racer)!, "race_vote", { ranking, why });
+  for (const [racer, ranking, why] of votes) await helpers().callCanvasTool(host, racers.get(racer)!, "use_tool", { tool: "race_vote", input: { ranking, why } });
   await expect(view.getByText("The judge is reading their work", { exact: false })).toBeVisible();
   const judgeRow = page.locator(".sidebar li[data-reorder-id]", { hasText: `Race ${raceId} · judge` });
   await expect(judgeRow).toHaveCount(1);
@@ -299,7 +300,7 @@ test("screenshots of a race", async ({ page }) => {
     { racer: 2, score: 3, why: "Fixes the first page only. The last page is still empty, and its check fails." },
   ];
   const summary = "Racer 3 alone keeps paginate() right for a page past the end, which the CSV export asks for; racers 1 and 4 are otherwise as good.";
-  await helpers().callCanvasTool(host, (await judgeRow.getAttribute("data-reorder-id"))!, "race_judge", { scores, summary });
+  await helpers().callCanvasTool(host, (await judgeRow.getAttribute("data-reorder-id"))!, "use_tool", { tool: "race_judge", input: { scores, summary } });
   await expect(view.getByText("Over: pick the work to take", { exact: false })).toBeVisible();
   await expect(view.getByRole("table", { name: "Results" }).locator('tr[data-racer="2"]')).toContainText("Failed (exit code 1)");
   await tidyForScreenshot(page, view);
@@ -378,7 +379,7 @@ async function benchProfile(page: Page, name: string, environment: string) {
 
 /** Drafts a run of every problem on each column, starts it, and waits until its results and the leaderboard show. */
 async function runTheBench(page: Page, captainId: string) {
-  await helpers().callCanvasTool(host, captainId, "bench", { columns: benchColumns.map(({ profile }) => ({ profile })) });
+  await helpers().callCanvasTool(host, captainId, "use_tool", { tool: "bench", input: { columns: benchColumns.map(({ profile }) => ({ profile })) } });
   const view = helpers().walkthroughView(page);
   await expect(view.getByRole("heading", { name: "New benchmark run" })).toBeVisible();
   await helpers().untilFramePainted(page, page.locator(".canvas-panel:visible .canvas-body > .canvas-frame.plugin iframe"));
